@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>फोटो साफ़</title>
+<meta name="claude:search" content="फोटो साफ़ is a free photo enhancer in Hindi. Pick a photo, adjust sharpness and brightness, compare before and after, and download it. A simple Remini-style tool.">
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--card:#1b1f2a;--ink:#f4f5f8;--mute:#9aa0b0;--acc:#ffb23f;--on:#201400;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}
+main{max-width:520px;margin:auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{margin:0;font-size:1.6rem}p{color:var(--mute)}
+button,.pick{border:0;border-radius:99px;background:var(--card);color:var(--ink);font:600 1rem system-ui,sans-serif;padding:11px 16px;cursor:pointer}
+.main,button[aria-pressed="true"]{background:var(--acc);color:var(--on)}
+.pick{display:block;text-align:center;background:var(--acc);color:var(--on);padding:18px;margin-top:24px}
+input[type=file]{position:absolute;opacity:0;width:1px}input:focus-visible+.pick{outline:3px solid var(--ink)}
+canvas{display:block;max-width:100%;max-height:68vh;margin:12px auto;border-radius:12px;touch-action:none}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ad{margin-top:20px;border:2px dashed var(--card);border-radius:12px;padding:18px;text-align:center;color:var(--mute)}
+.spin{width:54px;height:54px;border:6px solid var(--card);border-top-color:var(--acc);border-radius:50%;margin:60px auto 10px;animation:r 1s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+</style>
+</head>
+<body><main>
+<header><h1>फोटो साफ़</h1><button id="x" hidden aria-label="बंद करें">✕</button><button id="dl" class="main" hidden>⬇ सेव करें</button></header>
+<div id="home"><p>फोटो चुनिए, वह अपने-आप साफ़ और उजली हो जाएगी।</p><input type="file" id="f" accept="image/*"><label class="pick" for="f">＋ फोटो चुनें</label></div>
+<div id="load" hidden><div class="spin"></div><p style="text-align:center" role="status">फोटो साफ़ हो रही है…</p></div>
+<div id="res" hidden><canvas id="c"></canvas>
+<nav><button id="mC" aria-pressed="true">पहले/बाद</button><button id="mL" aria-pressed="false">गोरा करें</button><button id="mR" aria-pressed="false">Remove</button><button id="undo">वापस</button></nav></div>
+<p id="msg" role="status"></p>
+<div class="ad">विज्ञापन की जगह</div>
+</main>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d',{willReadFrequently:true}),sz={value:5};
+let orig,src,mode='C',split,hist=[],hit,last;
+function screen(n){for(const i of['home','load','res'])$(i).hidden=i!==n;$('x').hidden=$('dl').hidden=n!=='res';$('msg').textContent=''}
+function run(){x.putImageData(src,0,0);if(mode!=='C')return;const s=Math.round(split);x.putImageData(orig,0,0,0,0,s,c.height);
+const u=c.width/100;x.fillStyle='#fff';x.fillRect(s-u/4,0,u/2,c.height);x.beginPath();x.arc(s,c.height*.8,u*4,0,7);x.fill();
+x.font=`600 ${u*4}px sans-serif`;x.fillText('पहले',u*3,u*7);x.fillText('बाद',c.width-u*13,u*7)}
+function enhance(){const w=c.width,h=c.height,d=orig.data,n=src.data,H=new Array(256).fill(0);
+for(let i=0;i<d.length;i+=4)H[(d[i]+d[i+1]+d[i+2])/3|0]++;
+const lim=w*h*.01;let lo=0,hi=255,a=0;while((a+=H[lo])<lim)lo++;a=0;while((a+=H[hi])<lim)hi--;
+lo=Math.min(lo,60);const g=255/Math.max(hi-lo,128);
+for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4;for(let j=0;j<3;j++){const p=d[i+j],
+v=p+.8*(p-((X?d[i+j-4]:p)+(X<w-1?d[i+j+4]:p)+(y?d[i+j-w*4]:p)+(y<h-1?d[i+j+w*4]:p))/4);
+n[i+j]=(v-lo)*g*1.04+6}}}
+$('f').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
+im.onload=()=>{screen('load');setTimeout(()=>{const k=Math.min(2,1600/Math.max(im.width,im.height));
+c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+orig=x.getImageData(0,0,c.width,c.height);src=new ImageData(new Uint8ClampedArray(orig.data),c.width,c.height);
+enhance();hist=[];split=c.width/2;screen('res');setMode('C')},400)};
+im.onerror=()=>$('msg').textContent='यह फोटो नहीं खुली। JPG या PNG चुनें।';im.src=u};
+const setMode=m=>{mode=m;for(const k of'CLR')$('m'+k).setAttribute('aria-pressed',m===k);run();
+$('msg').textContent={C:'लाइन को बाएँ-दाएँ घुमाएँ।',L:'चेहरे पर उंगली घुमाएँ।',R:'हटाने वाली चीज़ पूरी रंगें, फिर उंगली उठाएँ।'}[m]};
+for(const k of'CLR')$('m'+k).onclick=()=>setMode(k);
+function move(e){if(e.buttons===0&&e.type==='pointermove')return;const[a,b]=pos(e);
+if(mode==='C'){split=Math.max(0,Math.min(c.width,a));run();return}
+if(!hit)return;const[m,n]=last,k=Math.ceil(Math.hypot(a-m,b-n)/8)||1;
+for(let i=1;i<=k;i++)dab(m+(a-m)*i/k,n+(b-n)*i/k);last=[a,b]}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);if(mode!=='C'){hist.push(new Uint8ClampedArray(src.data));if(hist.length>5)hist.shift();hit=new Uint8Array(c.width*c.height);last=pos(e)}move(e)};
+c.onpointermove=move;
+c.onpointerup=c.onpointercancel=()=>{if(!hit)return;if(mode==='R')fill();hit=null;run()};
+function pos(e){const q=c.getBoundingClientRect();return[(e.clientX-q.left)*c.width/q.width,(e.clientY-q.top)*c.height/q.height]}
+function dab(px,py){const w=c.width,h=c.height,R=Math.max(w,h)*sz.value/200,d=src.data;
+for(let y=Math.max(0,py-R|0);y<Math.min(h,py+R);y++)for(let X=Math.max(0,px-R|0);X<Math.min(w,px+R);X++){
+const p=y*w+X;if(hit[p]||(X-px)**2+(y-py)**2>R*R)continue;hit[p]=1;
+if(mode==='L')for(let j=0;j<3;j++)d[p*4+j]+=(255-d[p*4+j])*.2}
+x.fillStyle=mode==='L'?'rgba(255,255,255,.2)':'rgba(230,40,40,.4)';x.beginPath();x.arc(px,py,R,0,7);x.fill()}
+function fill(){const w=c.width,h=c.height,d=src.data,nb=p=>{const X=p%w,a=[];if(X)a.push(p-1);if(X<w-1)a.push(p+1);if(p>=w)a.push(p-w);if(p<w*(h-1))a.push(p+w);return a};
+const all=[];for(let p=0;p<hit.length;p++)if(hit[p])all.push(p);
+let left=all;while(left.length){const got=[],rest=[];
+for(const p of left){const k=nb(p).filter(q=>!hit[q]);if(!k.length){rest.push(p);continue}
+for(let j=0;j<3;j++)d[p*4+j]=k.reduce((t,q)=>t+d[q*4+j],0)/k.length;got.push(p)}
+if(!got.length)break;got.forEach(p=>hit[p]=0);left=rest}
+for(let n=0;n<8;n++)for(const p of all){const k=nb(p);for(let j=0;j<3;j++)d[p*4+j]=k.reduce((t,q)=>t+d[q*4+j],0)/k.length}}
+$('undo').onclick=()=>{const p=hist.pop();if(p){src.data.set(p);run()}};
+$('x').onclick=()=>screen('home');
+$('dl').onclick=()=>{const t=document.createElement('canvas');t.width=c.width;t.height=c.height;t.getContext('2d').putImageData(src,0,0);
+t.toBlob(async blob=>{try{const dl=window.claude&&window.claude.use&&await window.claude.use('downloads',1);
+if(dl)await dl.save({filename:'saaf-photo.jpg',data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='saaf-photo.jpg';a.click()}
+}catch(e){$('msg').textContent='सेव नहीं हुई। दोबारा कोशिश करें।'}},'image/jpeg',.92)};
+</script>
+</body>
+</html>
